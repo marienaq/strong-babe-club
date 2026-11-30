@@ -104,34 +104,38 @@ final class RoundTwoUITests: XCTestCase {
         XCTAssertFalse(empty.waitForExistence(timeout: 2), "chart now has the app-logged front squat")
     }
 
-    /// Tabata 40/20, one move at a time: one log row per round of each move
-    /// (3-5 moves × 4-7 rounds), matching the timer.
-    func testTabataHasOneLogRowPerRoundOfEachMove() throws {
-        let app = launch(["-sbc-open", "session", "-sbc-section", "metabolic", "-sbc-metabolic", "tabata"])
+    /// Test mode plans Mon Oct 19, 2026 with no data; -sbc-metabolic fixes
+    /// the format, so the piece is fixed (core: testForcedFormatIsDeterministic).
+    func metcon(_ format: String) -> XCUIApplication {
+        let app = launch(["-sbc-open", "session", "-sbc-section", "metabolic", "-sbc-metabolic", format])
         XCTAssertTrue(app.staticTexts["roundOfTotal"].waitForExistence(timeout: 15))
-        let label = app.staticTexts["roundOfTotal"].label
-        XCTAssertTrue(label.hasPrefix("round 1 of "), label)
-        let total = try XCTUnwrap(Int(label.replacingOccurrences(of: "round 1 of ", with: "")))
-        XCTAssertTrue((15...24).contains(total), label)
-        XCTAssertTrue(app.staticTexts["metconFeel"].label.hasPrefix("intervals ·"))
+        return app
+    }
+
+    func assertLogRows(_ app: XCUIApplication, _ total: Int) {
         let last = app.descendants(matching: .any)["logRow-\(total)"]
         for _ in 0..<12 where !last.exists { app.swipeUp() }
         XCTAssertTrue(last.exists)
         XCTAssertFalse(app.descendants(matching: .any)["logRow-\(total + 1)"].exists)
     }
 
-    /// Stations: one log row per round; the timer counts rounds, not stations.
-    func testStationsCountRounds() throws {
-        let app = launch(["-sbc-open", "session", "-sbc-section", "metabolic", "-sbc-metabolic", "stations"])
-        XCTAssertTrue(app.staticTexts["roundOfTotal"].waitForExistence(timeout: 15))
-        let label = app.staticTexts["roundOfTotal"].label
-        let total = try XCTUnwrap(Int(label.replacingOccurrences(of: "round 1 of ", with: "")))
-        XCTAssertTrue((3...6).contains(total), label)
+    /// Tabata 40/20, one move at a time: 3 moves × 6 rounds = 18 log rows,
+    /// and the timer counts the same 18.
+    func testTabataHasOneLogRowPerRoundOfEachMove() {
+        let app = metcon("tabata")
+        XCTAssertEqual(app.staticTexts["roundOfTotal"].label, "round 1 of 18")
+        XCTAssertTrue(app.staticTexts["metconFeel"].label.hasPrefix("intervals ·"))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Tabata 40/20 · one move at a time: 6 rounds'")).firstMatch.exists)
+        assertLogRows(app, 18)
+    }
+
+    /// Stations: 3 rounds of 5 stations. The timer and the log count rounds, not stations.
+    func testStationsCountRounds() {
+        let app = metcon("stations")
+        XCTAssertEqual(app.staticTexts["roundOfTotal"].label, "round 1 of 3")
         XCTAssertTrue(app.staticTexts["metconFeel"].label.hasPrefix("repeat efforts ·"))
-        let last = app.descendants(matching: .any)["logRow-\(total)"]
-        for _ in 0..<6 where !last.exists { app.swipeUp() }
-        XCTAssertTrue(last.exists)
-        XCTAssertFalse(app.descendants(matching: .any)["logRow-\(total + 1)"].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH '3 rounds · 60 s at each station'")).firstMatch.exists)
+        assertLogRows(app, 3)
     }
 
     /// Range chips and the year toggle switch the chart and remember nothing

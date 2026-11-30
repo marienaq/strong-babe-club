@@ -44,9 +44,9 @@ struct StrongBabeClubApp: App {
                 }
                 .task {
                     store.load()
+                    store.debugMetconFormat = DebugRoute.metabolicFormat.flatMap(SectionFormat.init(rawValue:))
                     if let u = DebugRoute.units.flatMap(WeightUnit.init(rawValue:)) { store.switchUnits(to: u) }
                     await store.prepare()
-                    if let format = DebugRoute.metabolicFormat { await store.debugForceMetabolic(format) }
                     switch DebugRoute.todayAction {
                     case "sick": store.sickToday()
                     case "skip": store.skipToday()

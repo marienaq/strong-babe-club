@@ -118,6 +118,7 @@ final class AppStore {
                             trainingMaxes: liftPrograms.mapValues(\.trainingMax), benchmarks: benchmarks,
                             salts: salts, now: now, workoutID: id)
         r.calibratingLifts = Set(liftPrograms.values.filter { $0.source == .calibrating }.map(\.lift))
+        r.metconFormat = debugMetconFormat
         return r
     }
 
@@ -553,15 +554,11 @@ final class AppStore {
         persist { try repo.save(benchmarks: benchmarks) }
     }
 
-    /// UI-testing only: shuffle the next workout's metabolic piece until it
-    /// has the requested format (deterministic, bounded).
-    func debugForceMetabolic(_ formatRaw: String) async {
-        guard DebugRoute.enabled, let target = SectionFormat(rawValue: formatRaw) else { return }
-        for _ in 0..<60 {
-            guard let w = nextWorkout, w.metabolicSection?.format != target else { return }
-            await shuffle(workout: w.id, section: .metabolic)
-        }
-    }
+    /// UI-testing only: plan metcons in this format (test mode has a fixed
+    /// date, so the shape is fixed too). Set before `prepare()`, so the
+    /// first plan already has it and nothing changes under a running test.
+    /// Only ever set when `DebugRoute.enabled` (see StrongBabeClubApp).
+    var debugMetconFormat: SectionFormat?
 
     // MARK: Import / export
 

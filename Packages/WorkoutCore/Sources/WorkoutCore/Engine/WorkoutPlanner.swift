@@ -16,6 +16,9 @@ public struct PlanRequest: Sendable {
     public var workoutID: UUID?
     /// Lifts whose TM is still calibrating (first session decides).
     public var calibratingLifts: Set<Lift> = []
+    /// Tests and previews only: plan the metcon in this format (when it fits
+    /// the day) instead of the week plan's, so the result is fixed.
+    public var metconFormat: SectionFormat?
 
     public init(date: LocalDate, settings: PlannerSettings = .default, history: [PlannedWorkout] = [],
                 trainingMaxes: [Lift: Double] = [:], benchmarks: [Benchmark] = [], salts: SectionSalts = SectionSalts(),

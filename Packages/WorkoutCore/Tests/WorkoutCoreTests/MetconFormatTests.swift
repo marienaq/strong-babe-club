@@ -96,6 +96,51 @@ final class MetconFormatTests: XCTestCase {
         }
     }
 
+    /// The round the timer shows ("round 1 of N") is the round the athlete logs.
+    /// Stations and intervals count full rounds, never stations; Tabata
+    /// counts each round of each move. Includes the imported shapes the
+    /// coach used (e.g. 6 rounds of 3 stations).
+    func testTimerRoundsMatchLogRowsForEveryShape() {
+        var shapes = MetconCatalog.shapes.filter { $0.format != .forTime }
+        for (r, n) in [(4, 3), (3, 5), (4, 4), (5, 4), (6, 3)] {
+            shapes.append(MetconShape(id: "imported-\(r)x\(n)", format: .stations, rounds: r, moves: n, workSec: 60, restSec: 0, roundRestSec: 60))
+        }
+        XCTAssertGreaterThanOrEqual(shapes.filter { $0.format == .stations }.count, 13)
+        for shape in shapes {
+            for n in shape.moveCounts {
+                var s = shape.section()
+                s.items = items(n)
+                let plan = IntervalPlan.forSection(s)!
+                let shown = plan.phases.map(\.round).max()
+                XCTAssertEqual(shown, s.prescribedRounds, "\(shape.id) with \(n) moves")
+                if s.format == .stations {
+                    XCTAssertEqual(s.prescribedRounds, shape.rounds, shape.id)
+                    XCTAssertEqual(plan.phases.filter { $0.kind == .work }.count, shape.rounds * n, shape.id)
+                    XCTAssertEqual(plan.phases.filter { $0.kind == .rest }.count, shape.rounds - 1, "rest only between rounds: \(shape.id)")
+                    // Each round has its n stations back to back.
+                    for round in 1...shape.rounds {
+                        XCTAssertEqual(plan.phases.filter { $0.kind == .work && $0.round == round }.count, n, shape.id)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The UI tests' pieces: test mode plans Mon Oct 19, 2026 with no data
+    /// and a forced format, so the shape is fixed.
+    func testForcedFormatIsDeterministic() throws {
+        for (format, rows) in [(SectionFormat.stations, 3), (.tabata, 18)] {
+            var req = PlanRequest(date: LocalDate(2026, 10, 19), now: TestData.now)
+            req.metconFormat = format
+            let a = try RulesWorkoutPlanner().makePlan(req)
+            XCTAssertEqual(a, try RulesWorkoutPlanner().makePlan(req))
+            let m = try XCTUnwrap(a.metabolicSection)
+            XCTAssertEqual(m.format, format)
+            XCTAssertEqual(m.prescribedRounds, rows, "\(format): \(m.name ?? "") \(m.rounds ?? 0) × \(m.items.count)")
+            XCTAssertEqual(IntervalPlan.forSection(m)?.phases.map(\.round).max(), rows)
+        }
+    }
+
     /// MC-9 / R5: interval rounds are full circuits.
     func testIntervalRoundsAreCircuits() {
         let s = WorkoutSection(kind: .metabolic, format: .interval, instructions: "", rounds: 6, workSec: 40, restSec: 20, items: items(3))

@@ -156,7 +156,9 @@ extension RulesWorkoutPlanner {
         if pos.phase == .peak && plan.isHeaviest { allowed.removeAll { $0 == .forTime } }
         var format = plan.format
         let shuffled = ctx.request.salts.metabolic > 0
-        if shuffled || !allowed.contains(format) {
+        if let forced = ctx.request.metconFormat, allowed.contains(forced) {
+            format = forced
+        } else if shuffled || !allowed.contains(format) {
             // A shuffle prefers a format different from today's plan and the
             // other days' (any format can still come up); a re-pick keeps
             // the week free of repeats when it can.
