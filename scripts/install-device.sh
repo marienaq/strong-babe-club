@@ -17,11 +17,14 @@ fi
 source .signing.local
 : "${DEVELOPMENT_TEAM:?DEVELOPMENT_TEAM not set in .signing.local}"
 
-DEVICE_ID="${DEVICE_ID:-$(xcrun devicectl list devices 2>/dev/null | grep -E 'iPhone' | grep -E 'connected|available' | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)}"
+DEVICE_ID="${DEVICE_ID:-$(xcrun devicectl list devices 2>/dev/null | grep -E 'iPhone' | grep -E 'connected|available' | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|[0-9A-F]{8}-[0-9A-F]{16}' | head -1 || true)}"
 if [[ -z "$DEVICE_ID" ]]; then
   echo "No paired iPhone found. Plug it in (or be on the same Wi-Fi), unlock it, and trust this Mac." >&2
   exit 1
 fi
+
+# Newer iPhones report a short ID (8-16 hex) rather than a UUID; both match above.
+# `|| true` keeps pipefail from exiting silently when no phone matches.
 
 # Xcode reuses a cached profile even when it is about to expire, so the
 # "renewed" app can die hours later. Drop ours if it has < 3 days left.
